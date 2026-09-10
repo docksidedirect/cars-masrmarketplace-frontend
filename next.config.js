@@ -1,24 +1,17 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   async rewrites() {
+    // Defaults to local backend; override with API_INTERNAL_URL env var in production
+    const api = process.env.API_INTERNAL_URL || "http://localhost:5000";
     return [
       {
         source: "/api/:path*",
-        destination: "http://localhost:5000/api/:path*",
+        destination: `${api}/api/:path*`,
       },
       // Serve uploaded car images saved by the NestJS backend
       {
         source: "/uploads/:path*",
-        destination: "http://localhost:5000/uploads/:path*",
-      },
-    ];
-  },
-  async headers() {
-    return [
-      {
-        source: "/api/:path*",
-        // 👑 Force the forwarded header to look for your active port 3000 tenant slot
-        headers: [{ key: "x-forwarded-host", value: "localhost:3000" }],
+        destination: `${api}/uploads/:path*`,
       },
     ];
   },
@@ -28,6 +21,8 @@ const nextConfig = {
       { protocol: "https", hostname: "unsplash.com" },
       { protocol: "https", hostname: "**.paypal.com" },
       { protocol: "http", hostname: "localhost" },
+      // Allow next/image to load uploads served by the Heroku backend
+      { protocol: "https", hostname: "**.herokuapp.com" },
     ],
   },
 };
