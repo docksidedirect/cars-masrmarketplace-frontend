@@ -17,12 +17,17 @@ export function useTenant() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const host = window.location.host;
-    const slug = host.split('.')[0];
-    const tenantSlug = slug === 'localhost' || slug === 'www' ? 'demo' : slug;
+    const hostname = window.location.hostname; // no port
+    const tenantSlug =
+      hostname === 'localhost' || hostname === '127.0.0.1' || hostname === 'www'
+        ? 'demo'
+        : hostname.split('.')[0];
 
     fetch(`/api/tenants/${tenantSlug}`)
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`Tenant fetch failed: ${r.status}`);
+        return r.json();
+      })
       .then((data) => {
         setTenant(data);
         if (data?.primaryColor) {

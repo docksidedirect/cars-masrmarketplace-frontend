@@ -6,6 +6,11 @@ const nextConfig = {
         source: "/api/:path*",
         destination: "http://localhost:5000/api/:path*",
       },
+      // Serve uploaded car images saved by the NestJS backend
+      {
+        source: "/uploads/:path*",
+        destination: "http://localhost:5000/uploads/:path*",
+      },
     ];
   },
   async headers() {
@@ -19,8 +24,10 @@ const nextConfig = {
   },
   images: {
     remotePatterns: [
-      { protocol: "https", hostname: "://unsplash.com" },
+      { protocol: "https", hostname: "images.unsplash.com" },
+      { protocol: "https", hostname: "unsplash.com" },
       { protocol: "https", hostname: "**.paypal.com" },
+      { protocol: "http", hostname: "localhost" },
     ],
   },
 };
