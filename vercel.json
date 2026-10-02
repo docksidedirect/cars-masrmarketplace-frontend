@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/uploads/:path*", "destination": "https://cars-api.masrmarketplace.com/uploads/:path*" }
+  ]
+}
