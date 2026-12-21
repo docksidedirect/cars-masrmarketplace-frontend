@@ -1,5 +1,7 @@
 import React from 'react';
 import { PayPalButtons, usePayPalScriptReducer } from '@paypal/react-paypal-js';
+import { useLanguage } from '@/i18n/LanguageContext';
+import { apiFetch } from '@/lib/api';
 
 interface PaypalButtonProps {
   amount: string;
@@ -8,12 +10,17 @@ interface PaypalButtonProps {
 }
 
 export function PaypalButton({ amount, onSuccess, onError }: PaypalButtonProps) {
+  const { t } = useLanguage();
   const [{ isPending }] = usePayPalScriptReducer();
 
   if (isPending) {
     return (
-      <div className="w-full h-12 bg-gray-100 rounded-lg animate-pulse flex items-center justify-center">
-        <span className="text-sm text-gray-500">Loading PayPal...</span>
+      <div
+        role="status"
+        aria-label={t('loadingPaypal')}
+        className="flex h-12 min-h-[44px] w-full animate-pulse items-center justify-center rounded-lg bg-sand-100"
+      >
+        <span className="text-sm text-stone-500">{t('loadingPaypal')}</span>
       </div>
     );
   }
@@ -22,7 +29,7 @@ export function PaypalButton({ amount, onSuccess, onError }: PaypalButtonProps) 
     <PayPalButtons
       style={{ layout: 'vertical', shape: 'rect' }}
       createOrder={async () => {
-        const res = await fetch('/api/paypal/create-order', {
+        const res = await apiFetch('/api/paypal/create-order', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ amount }),
@@ -31,7 +38,7 @@ export function PaypalButton({ amount, onSuccess, onError }: PaypalButtonProps) 
         return data.id;
       }}
       onApprove={async (data) => {
-        const res = await fetch('/api/paypal/capture-order', {
+        const res = await apiFetch('/api/paypal/capture-order', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ orderId: data.orderID }),

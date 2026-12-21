@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import Head from 'next/head';
 import { useAuth } from '@/hooks/useAuth';
 import { useRouter } from 'next/router';
+import { useLanguage } from '@/i18n/LanguageContext';
+import { apiFetch } from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,13 +12,13 @@ import { Badge } from '@/components/ui/badge';
 import { Table, TableHead, TableBody, TableRow, TableCell, TableHeader } from '@/components/ui/table';
 import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toast';
-import { formatDate } from '@/lib/utils';
-import { Plus, Pencil, Trash2, User, Search } from 'lucide-react';
+import { Plus, Pencil, Trash2, Search } from 'lucide-react';
 
 export default function AdminUsersPage() {
   const { user } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
+  const { t, enumLabel, formatDate, formatNumber } = useLanguage();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -27,7 +30,7 @@ export default function AdminUsersPage() {
 
   const loadData = () => {
     const token = localStorage.getItem('token');
-    fetch('/api/admin/users', { headers: { Authorization: `Bearer ${token}` } })
+    apiFetch('/api/admin/users', { headers: { Authorization: `Bearer ${token}` } })
       .then(r => r.json()).then(data => { setUsers(data); setLoading(false); }).catch(() => setLoading(false));
   };
 
@@ -35,84 +38,125 @@ export default function AdminUsersPage() {
     e.preventDefault();
     const token = localStorage.getItem('token');
     if (editingUser) {
-      const res = await fetch(`/api/admin/users/${editingUser.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ name: form.name, role: form.role, phone: form.phone }) });
-      if (res.ok) { toast('User updated', 'success'); setModalOpen(false); loadData(); }
-      else toast('Failed to update', 'error');
+      const res = await apiFetch(`/api/admin/users/${editingUser.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ name: form.name, role: form.role, phone: form.phone }) });
+      if (res.ok) { toast(t('userUpdated'), 'success'); setModalOpen(false); loadData(); }
+      else toast(t('failedUpdate'), 'error');
     } else {
-      const res = await fetch('/api/admin/users', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(form) });
-      if (res.ok) { toast('User created', 'success'); setModalOpen(false); loadData(); }
-      else toast('Failed to create', 'error');
+      const res = await apiFetch('/api/admin/users', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(form) });
+      if (res.ok) { toast(t('userCreated'), 'success'); setModalOpen(false); loadData(); }
+      else toast(t('failedCreate'), 'error');
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Delete this user?')) return;
+    if (!confirm(t('deleteUserConfirm'))) return;
     const token = localStorage.getItem('token');
-    const res = await fetch(`/api/admin/users/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-    if (res.ok) { toast('Deleted', 'success'); loadData(); }
-    else toast('Failed to delete', 'error');
+    const res = await apiFetch(`/api/admin/users/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+    if (res.ok) { toast(t('deleted'), 'success'); loadData(); }
+    else toast(t('failedDelete'), 'error');
   };
 
   const filteredUsers = users.filter((u: any) => u.name?.toLowerCase().includes(search.toLowerCase()) || u.email?.toLowerCase().includes(search.toLowerCase()));
 
   if (!user || user.role !== 'ADMIN') return null;
 
+  const actionClass = 'flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg transition';
+
   return (
-    <div className="space-y-6 max-w-6xl mx-auto">
-      <div className="flex items-center justify-between">
-        <div><h1 className="text-3xl font-bold text-gray-900">Users</h1><p className="text-gray-500 mt-1">{users.length} total</p></div>
-        <Button onClick={() => { setEditingUser(null); setForm({ name: '', email: '', password: '', role: 'USER', phone: '' }); setModalOpen(true); }} leftIcon={<Plus size={18} />}>Add User</Button>
-      </div>
-      <div className="relative">
-        <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-        <Input type="text" placeholder="Search users..." value={search} onChange={e => setSearch(e.target.value)} className="pl-11" />
-      </div>
-      {loading ? <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="h-16 bg-gray-100 rounded-xl animate-pulse" />)}</div> : (
-        <Card className="border-0 shadow-sm"><CardContent className="p-0">
-          <div className="overflow-x-auto">
+    <>
+      <Head><title>{`${t('usersTitle')} — CarMaster Pro`}</title></Head>
+      <div className="mx-auto max-w-6xl space-y-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="page-title">{t('usersTitle')}</h1>
+            <p className="page-subtitle">{t('totalCount', { count: formatNumber(users.length) })}</p>
+          </div>
+          <Button
+            className="w-full shrink-0 sm:w-auto"
+            onClick={() => { setEditingUser(null); setForm({ name: '', email: '', password: '', role: 'USER', phone: '' }); setModalOpen(true); }}
+          >
+            <Plus size={18} aria-hidden />{t('addUser')}
+          </Button>
+        </div>
+        <div className="relative">
+          <Search size={18} aria-hidden className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-stone-400" />
+          <Input type="search" aria-label={t('searchUsers')} placeholder={t('searchUsers')} value={search} onChange={e => setSearch(e.target.value)} className="ps-11" />
+        </div>
+        {loading ? (
+          <div className="space-y-3" aria-busy="true">{[1, 2, 3].map(i => <div key={i} className="h-16 animate-pulse rounded-xl border border-stone-200 bg-sand-100" />)}</div>
+        ) : (
+          <Card className="overflow-hidden border-stone-200 shadow-card"><CardContent className="p-0">
             <Table>
               <TableHead><TableRow>
-                <TableHeader>User</TableHeader><TableHeader>Role</TableHeader><TableHeader>Bookings</TableHeader><TableHeader>Joined</TableHeader><TableHeader align="right">Actions</TableHeader>
+                <TableHeader>{t('user')}</TableHeader>
+                <TableHeader>{t('role')}</TableHeader>
+                <TableHeader>{t('bookings')}</TableHeader>
+                <TableHeader>{t('joined')}</TableHeader>
+                <TableHeader className="text-end">{t('actions')}</TableHeader>
               </TableRow></TableHead>
               <TableBody>
-                {filteredUsers.map((u: any) => (
+                {filteredUsers.length === 0 ? (
+                  <tr><td colSpan={5} className="px-5 py-10 text-center text-sm font-medium text-stone-500">{t('emptyUsers')}</td></tr>
+                ) : filteredUsers.map((u: any) => (
                   <TableRow key={u.id}>
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-[var(--tenant-color)]/10 flex items-center justify-center text-xs font-bold" style={{ color: 'var(--tenant-color)' }}>{u.name?.charAt(0).toUpperCase()}</div>
-                        <div><p className="font-medium text-gray-900">{u.name}</p><p className="text-xs text-gray-500">{u.email}</p></div>
+                        <div aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-petrol-100 text-sm font-extrabold text-petrol-800">{u.name?.charAt(0).toUpperCase()}</div>
+                        <div className="min-w-0">
+                          <p className="font-semibold text-ink">{u.name}</p>
+                          <p className="text-xs text-stone-500">{u.email}</p>
+                        </div>
                       </div>
                     </TableCell>
-                    <TableCell><Badge variant={u.role === 'ADMIN' ? 'error' : u.role === 'MANAGER' ? 'warning' : 'default'} size="sm">{u.role}</Badge></TableCell>
-                    <TableCell className="text-gray-600">{u._count?.bookings || 0}</TableCell>
-                    <TableCell className="text-gray-500">{formatDate(u.createdAt)}</TableCell>
-                    <TableCell align="right">
-                      <div className="flex items-center justify-end gap-2">
-                        <button onClick={() => { setEditingUser(u); setForm({ name: u.name, email: u.email, password: '', role: u.role, phone: u.phone || '' }); setModalOpen(true); }} className="p-2 rounded-lg hover:bg-gray-100 text-gray-600"><Pencil size={16} /></button>
-                        <button onClick={() => handleDelete(u.id)} className="p-2 rounded-lg hover:bg-red-50 text-red-600"><Trash2 size={16} /></button>
+                    <TableCell><Badge variant={u.role === 'ADMIN' ? 'info' : u.role === 'MANAGER' ? 'warning' : 'default'} size="sm">{enumLabel(u.role)}</Badge></TableCell>
+                    <TableCell className="font-medium text-stone-600">{formatNumber(u._count?.bookings || 0)}</TableCell>
+                    <TableCell className="text-stone-500">{formatDate(u.createdAt)}</TableCell>
+                    <TableCell className="text-end">
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          onClick={() => { setEditingUser(u); setForm({ name: u.name, email: u.email, password: '', role: u.role, phone: u.phone || '' }); setModalOpen(true); }}
+                          aria-label={t('editUserAria', { name: u.name || '' })}
+                          title={t('editUserAria', { name: u.name || '' })}
+                          className={`${actionClass} text-stone-600 hover:bg-sand-100 hover:text-petrol-800`}
+                        ><Pencil size={17} aria-hidden /></button>
+                        <button
+                          onClick={() => handleDelete(u.id)}
+                          aria-label={t('deleteUserAria', { name: u.name || '' })}
+                          title={t('deleteUserAria', { name: u.name || '' })}
+                          className={`${actionClass} text-red-600 hover:bg-red-50`}
+                        ><Trash2 size={17} aria-hidden /></button>
                       </div>
                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
-          </div>
-        </CardContent></Card>
-      )}
+          </CardContent></Card>
+        )}
 
-      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editingUser ? 'Edit User' : 'Add User'} size="md">
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Input label="Name" value={form.name} onChange={e => setForm({...form, name: e.target.value})} required />
-          {!editingUser && <Input label="Email" type="email" value={form.email} onChange={e => setForm({...form, email: e.target.value})} required />}
-          {!editingUser && <Input label="Password" type="password" value={form.password} onChange={e => setForm({...form, password: e.target.value})} required />}
-          <Select label="Role" options={[{value:'USER',label:'User'},{value:'MANAGER',label:'Manager'},{value:'ADMIN',label:'Admin'}]} value={form.role} onChange={e => setForm({...form, role: e.target.value})} />
-          <Input label="Phone" value={form.phone} onChange={e => setForm({...form, phone: e.target.value})} />
-          <div className="flex gap-3 pt-2">
-            <Button type="submit" className="flex-1">{editingUser ? 'Update' : 'Create'}</Button>
-            <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>Cancel</Button>
-          </div>
-        </form>
-      </Modal>
-    </div>
+        <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editingUser ? t('editUser') : t('addUser')} size="md">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <Input label={t('name')} autoComplete="name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required />
+            {!editingUser && <Input label={t('email')} type="email" autoComplete="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} required />}
+            {!editingUser && <Input label={t('password')} type="password" autoComplete="new-password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} required />}
+            <Select
+              label={t('role')}
+              options={[
+                { value: 'USER', label: enumLabel('USER') },
+                { value: 'MANAGER', label: enumLabel('MANAGER') },
+                { value: 'ADMIN', label: enumLabel('ADMIN') },
+              ]}
+              value={form.role}
+              onChange={e => setForm({ ...form, role: e.target.value })}
+            />
+            <Input label={t('phone')} type="tel" autoComplete="tel" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} />
+            <div className="flex flex-col-reverse gap-3 pt-2 min-[480px]:flex-row">
+              <Button type="button" variant="secondary" className="min-[480px]:flex-1" onClick={() => setModalOpen(false)}>{t('cancel')}</Button>
+              <Button type="submit" className="min-[480px]:flex-1">{editingUser ? t('update') : t('create')}</Button>
+            </div>
+          </form>
+        </Modal>
+      </div>
+    </>
   );
 }

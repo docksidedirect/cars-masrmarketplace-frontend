@@ -1,20 +1,33 @@
 import React, { useEffect, useState } from 'react';
+import Head from 'next/head';
 import Link from 'next/link';
 import { useTenant } from '@/hooks/useTenant';
+import { useLanguage } from '@/i18n/LanguageContext';
+import { apiFetch } from '@/lib/api';
 import { CarCard } from '@/components/car-card';
 import { SearchBar } from '@/components/search-bar';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Car, Shield, Clock, MapPin, ChevronRight, Star, Tag, DollarSign, Calendar } from 'lucide-react';
+import {
+  Car,
+  ShieldCheck,
+  Clock,
+  RotateCcw,
+  ChevronRight,
+  Star,
+  Tag,
+  KeyRound,
+  Calendar,
+  LayoutGrid,
+} from 'lucide-react';
 
 export default function HomePage() {
   const { tenant, loading: tenantLoading } = useTenant();
+  const { t, formatNumber } = useLanguage();
   const [cars, setCars] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'all' | 'rent' | 'sale'>('all');
 
   useEffect(() => {
-    fetch('/api/cars?limit=8')
+    apiFetch('/api/cars?limit=8')
       .then((r) => r.json())
       .then((data) => { setCars(data.cars || []); setLoading(false); })
       .catch(() => setLoading(false));
@@ -32,75 +45,101 @@ export default function HomePage() {
   });
 
   if (tenantLoading) return (
-    <div className="flex items-center justify-center min-h-[60vh]">
-      <div className="w-8 h-8 border-2 border-gray-200 border-t-[var(--tenant-color)] rounded-full animate-spin" />
+    <div className="flex min-h-[60vh] items-center justify-center" role="status" aria-label={t('loading')}>
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-stone-200 border-t-petrol-700" />
     </div>
   );
 
+  const stats = [
+    { value: `${formatNumber(100)}+`, label: t('statVehicles') },
+    { value: `${formatNumber(10000)}+`, label: t('statCustomers') },
+    { value: formatNumber(4.9), label: t('statRating') },
+    { value: `${formatNumber(24)}/${formatNumber(7)}`, label: t('statSupport') },
+  ];
+
+  const features = [
+    { icon: Car, title: t('featureSelectionTitle'), desc: t('featureSelectionDesc') },
+    { icon: KeyRound, title: t('featureBuyRentTitle'), desc: t('featureBuyRentDesc') },
+    { icon: ShieldCheck, title: t('featureSecureTitle'), desc: t('featureSecureDesc') },
+  ];
+
+  const tabs = [
+    { key: 'all' as const, label: t('all'), icon: LayoutGrid },
+    { key: 'rent' as const, label: t('rent'), icon: Calendar },
+    { key: 'sale' as const, label: t('buy'), icon: Tag },
+  ];
+
   return (
-    <div className="space-y-16 -mx-4 lg:-mx-8">
+    <div className="space-y-12 sm:space-y-16">
+      <Head>
+        <title>{t('home')} — CarMaster Pro</title>
+      </Head>
+
       {/* Hero */}
-      <section className="relative bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 text-white px-4 lg:px-8 py-20 lg:py-32 overflow-hidden">
-        <div className="absolute inset-0 opacity-10">
-          <div className="absolute top-0 right-0 w-96 h-96 bg-[var(--tenant-color)] rounded-full blur-3xl" />
-          <div className="absolute bottom-0 left-0 w-72 h-72 bg-blue-500 rounded-full blur-3xl" />
-        </div>
-        <div className="relative max-w-4xl mx-auto text-center space-y-8">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 backdrop-blur-sm border border-white/20 text-sm">
-            <Star size={14} className="text-yellow-400 fill-yellow-400" />
-            Trusted by 10,000+ customers
+      <section className="relative overflow-hidden rounded-2xl bg-petrol-900 px-4 py-12 text-white shadow-card sm:px-8 sm:py-16 lg:py-20">
+        <div aria-hidden className="pointer-events-none absolute -end-16 -top-16 h-64 w-64 rounded-full border-[28px] border-petrol-800" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-20 -start-10 h-52 w-52 rounded-full border-[22px] border-copper-600/40" />
+        <div className="relative mx-auto max-w-3xl space-y-6 text-center sm:space-y-8">
+          <div className="inline-flex items-center gap-2 rounded-full border border-petrol-700 bg-petrol-800 px-4 py-2 text-sm text-sand-100">
+            <Star size={14} aria-hidden className="fill-copper-500 text-copper-500" />
+            {t('heroBadge')}
           </div>
-          <h1 className="text-4xl sm:text-5xl lg:text-7xl font-bold tracking-tight">
-            Buy, Sell & Rent with{' '}
-            <span className="bg-gradient-to-r from-[var(--tenant-color)] to-blue-400 bg-clip-text text-transparent">
-              {tenant?.name || 'CarMaster Pro'}
-            </span>
+          <h1 className="text-balance text-3xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl">
+            {t('heroTitle', { name: tenant?.name || 'CarMaster Pro' })}
           </h1>
-          <p className="text-lg sm:text-xl text-gray-300 max-w-2xl mx-auto leading-relaxed">
-            Find your perfect car. Browse premium vehicles for sale or rent, book instantly, and drive with confidence.
+          <p className="mx-auto max-w-2xl text-base leading-relaxed text-petrol-100 sm:text-xl">
+            {t('heroSubtitle')}
           </p>
-          <div className="max-w-xl mx-auto">
-            <SearchBar onSearch={handleSearch} placeholder="Search Toyota, BMW, Tesla..." showFilters={false} />
+          <div className="mx-auto max-w-xl">
+            <SearchBar onSearch={handleSearch} placeholder={t('heroSearchPlaceholder')} showFilters={false} />
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-6 text-sm text-gray-400">
-            <span className="flex items-center gap-1.5"><Shield size={16} /> Secure Payment</span>
-            <span className="flex items-center gap-1.5"><Clock size={16} /> Instant Booking</span>
-            <span className="flex items-center gap-1.5"><MapPin size={16} /> Free Cancellation</span>
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-petrol-100">
+            <span className="flex items-center gap-1.5">
+              <ShieldCheck size={16} aria-hidden className="text-copper-500" /> {t('securePayment')}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <Clock size={16} aria-hidden className="text-copper-500" /> {t('instantBooking')}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <RotateCcw size={16} aria-hidden className="text-copper-500" /> {t('freeCancellation')}
+            </span>
           </div>
         </div>
       </section>
 
       {/* Stats */}
-      <section className="px-4 lg:px-8 -mt-8">
-        <div className="max-w-5xl mx-auto grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[{ value: '100+', label: 'Vehicles' }, { value: '10K+', label: 'Happy Customers' }, { value: '4.9', label: 'Rating' }, { value: '24/7', label: 'Support' }].map((s) => (
-            <div key={s.label} className="bg-white rounded-2xl p-6 text-center shadow-sm border border-gray-100">
-              <p className="text-2xl lg:text-3xl font-bold text-gray-900">{s.value}</p>
-              <p className="text-sm text-gray-500 mt-1">{s.label}</p>
+      <section>
+        <div className="mx-auto grid max-w-5xl grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {stats.map((s) => (
+            <div
+              key={s.label}
+              className="rounded-xl border border-stone-200 bg-white p-5 text-center shadow-card sm:p-6"
+            >
+              <p className="text-2xl font-extrabold text-petrol-800 lg:text-3xl">{s.value}</p>
+              <p className="mt-1 text-sm text-stone-500">{s.label}</p>
             </div>
           ))}
         </div>
       </section>
 
       {/* Features */}
-      <section className="px-4 lg:px-8">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold text-gray-900">Why Choose Us</h2>
-            <p className="text-gray-500 mt-2">Everything you need for a seamless car experience</p>
+      <section>
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-8 text-center sm:mb-10">
+            <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{t('whyTitle')}</h2>
+            <p className="page-subtitle">{t('whySubtitle')}</p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {[
-              { icon: Car, title: 'Wide Selection', desc: 'From economy sedans to luxury SUVs, find the perfect car for any occasion.' },
-              { icon: DollarSign, title: 'Buy or Rent', desc: 'Flexible options — purchase your dream car or rent for your next adventure.' },
-              { icon: Shield, title: 'Secure Deals', desc: 'Pay safely with PayPal. All transactions encrypted and protected.' },
-            ].map((f) => (
-              <div key={f.title} className="group p-8 rounded-2xl bg-white border border-gray-100 hover:shadow-lg hover:border-[var(--tenant-color)]/20 transition-all duration-300">
-                <div className="w-12 h-12 rounded-xl bg-[var(--tenant-color)]/10 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                  <f.icon size={24} style={{ color: 'var(--tenant-color)' }} />
+          <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-3">
+            {features.map((f) => (
+              <div
+                key={f.title}
+                className="rounded-xl border border-stone-200 bg-white p-6 shadow-card transition duration-300 hover:-translate-y-0.5 hover:shadow-lift sm:p-8"
+              >
+                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-petrol-50 text-petrol-800">
+                  <f.icon size={24} aria-hidden />
                 </div>
-                <h3 className="font-semibold text-lg text-gray-900 mb-2">{f.title}</h3>
-                <p className="text-gray-500 text-sm leading-relaxed">{f.desc}</p>
+                <h3 className="mb-2 text-lg font-bold text-ink">{f.title}</h3>
+                <p className="text-sm leading-relaxed text-stone-600">{f.desc}</p>
               </div>
             ))}
           </div>
@@ -108,36 +147,62 @@ export default function HomePage() {
       </section>
 
       {/* Featured Cars */}
-      <section className="px-4 lg:px-8 pb-8">
-        <div className="max-w-6xl mx-auto">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-8 gap-4">
+      <section>
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h2 className="text-3xl font-bold text-gray-900">Featured Vehicles</h2>
-              <p className="text-gray-500 mt-1">Hand-picked cars ready for you</p>
+              <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+                {t('featuredTitle')}
+              </h2>
+              <p className="page-subtitle">{t('featuredSubtitle')}</p>
             </div>
-            <div className="flex gap-2">
-              {[{ key: 'all', label: 'All', icon: Car }, { key: 'rent', label: 'Rent', icon: Calendar }, { key: 'sale', label: 'Buy', icon: Tag }].map((t) => (
-                <button key={t.key} onClick={() => setActiveTab(t.key as any)}
-                  className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium transition-all ${
-                    activeTab === t.key ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                  }`}>
-                  <t.icon size={14} /> {t.label}
+            <div className="flex flex-wrap gap-2">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setActiveTab(tab.key)}
+                  aria-pressed={activeTab === tab.key}
+                  className={`flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+                    activeTab === tab.key
+                      ? 'bg-petrol-800 text-white shadow-card'
+                      : 'border border-stone-200 bg-white text-stone-600 hover:border-petrol-700 hover:text-petrol-800'
+                  }`}
+                >
+                  <tab.icon size={14} aria-hidden /> {tab.label}
                 </button>
               ))}
             </div>
           </div>
           {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {[1,2,3].map((i) => <div key={i} className="h-96 bg-gray-100 rounded-2xl animate-pulse" />)}
+            <div
+              className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
+              role="status"
+              aria-label={t('loading')}
+            >
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-96 animate-pulse rounded-xl bg-sand-100" />
+              ))}
+            </div>
+          ) : filteredCars.length === 0 ? (
+            <div className="rounded-xl border border-stone-200 bg-white px-4 py-14 text-center shadow-card">
+              <Car size={44} aria-hidden className="mx-auto mb-3 text-stone-300" />
+              <p className="font-semibold text-stone-600">{t('noFeatured')}</p>
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredCars.slice(0, 6).map((car: any) => <CarCard key={car.id} car={car} />)}
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {filteredCars.slice(0, 6).map((car: any) => (
+                  <CarCard key={car.id} car={car} />
+                ))}
               </div>
               <div className="mt-8 text-center">
-                <Link href="/cars">
-                  <Button variant="outline" rightIcon={<ChevronRight size={16} />}>View All Vehicles</Button>
+                <Link
+                  href="/cars"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-stone-300 bg-white px-5 py-2.5 font-semibold text-stone-800 transition hover:border-petrol-700 hover:text-petrol-700"
+                >
+                  {t('viewAllVehicles')}
+                  <ChevronRight size={16} aria-hidden className="rtl:-scale-x-100" />
                 </Link>
               </div>
             </>
@@ -146,16 +211,20 @@ export default function HomePage() {
       </section>
 
       {/* CTA */}
-      <section className="px-4 lg:px-8 pb-8">
-        <div className="max-w-4xl mx-auto bg-gradient-to-r from-gray-900 to-gray-800 rounded-3xl p-8 lg:p-16 text-center text-white relative overflow-hidden">
-          <div className="absolute inset-0 opacity-20">
-            <div className="absolute top-0 left-1/2 w-64 h-64 bg-[var(--tenant-color)] rounded-full blur-3xl" />
-          </div>
-          <div className="relative space-y-6">
-            <h2 className="text-3xl lg:text-4xl font-bold">Ready to Find Your Car?</h2>
-            <p className="text-gray-300 max-w-lg mx-auto">Join thousands of satisfied customers who trust us for buying, selling, and renting.</p>
-            <Link href="/cars">
-              <Button size="lg" className="bg-white text-gray-900 hover:bg-gray-100 font-semibold px-8">Browse All Cars</Button>
+      <section>
+        <div className="relative mx-auto max-w-4xl overflow-hidden rounded-2xl bg-petrol-900 p-8 text-center text-white shadow-card sm:p-12 lg:p-16">
+          <div aria-hidden className="pointer-events-none absolute -end-14 -top-14 h-52 w-52 rounded-full border-[24px] border-petrol-800" />
+          <div className="relative space-y-5">
+            <h2 className="text-balance text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
+              {t('ctaTitle')}
+            </h2>
+            <p className="mx-auto max-w-lg text-petrol-100">{t('ctaText')}</p>
+            <Link
+              href="/cars"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-copper-600 px-7 py-3.5 text-lg font-semibold text-white shadow-card transition hover:bg-copper-700"
+            >
+              {t('browseAllCars')}
+              <ChevronRight size={18} aria-hidden className="rtl:-scale-x-100" />
             </Link>
           </div>
         </div>

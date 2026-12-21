@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import Head from "next/head";
 import { useAuth } from "@/hooks/useAuth";
 import { useRouter } from "next/router";
 import { Card, CardContent } from "@/components/ui/card";
@@ -17,13 +18,15 @@ import {
   TableHeader,
 } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
-import { formatCurrency } from "@/lib/utils";
-import { Plus, Pencil, Trash2, Car, Search, Loader2 } from "lucide-react";
+import { useLanguage } from "@/i18n/LanguageContext";
+import { apiFetch } from "@/lib/api";
+import { Plus, Pencil, Trash2, Car, Loader2 } from "lucide-react";
 
 export default function AdminCarsPage() {
   const { user } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
+  const { t, enumLabel, formatCurrency, formatNumber } = useLanguage();
   const [cars, setCars] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -63,10 +66,10 @@ export default function AdminCarsPage() {
   const loadData = () => {
     const token = localStorage.getItem("token");
     Promise.all([
-      fetch("/api/cars?take=100", {
+      apiFetch("/api/cars?take=100", {
         headers: { Authorization: `Bearer ${token}` },
       }).then((r) => r.json()),
-      fetch("/api/admin/categories", {
+      apiFetch("/api/admin/categories", {
         headers: { Authorization: `Bearer ${token}` },
       }).then((r) => r.json()),
     ])
@@ -88,20 +91,20 @@ export default function AdminCarsPage() {
 
     setUploading(true);
     try {
-      const res = await fetch("/api/upload/image", {
+      const res = await apiFetch("/api/upload/image", {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         body: formData,
       });
 
-      if (!res.ok) throw new Error("Upload request rejected");
+      if (!res.ok) throw new Error();
 
       const data = await res.json();
       setForm((prev: any) => ({ ...prev, imageUrl: data.url }));
-      toast("Image uploaded successfully", "success");
+      toast(t("imageUploaded"), "success");
     } catch (err) {
       console.error(err);
-      toast("Failed to upload image file", "error");
+      toast(t("imageUploadFailed"), "error");
     } finally {
       setUploading(false);
     }
@@ -110,13 +113,13 @@ export default function AdminCarsPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (uploading) {
-      toast("Please wait for image upload to complete", "error");
+      toast(t("waitUpload"), "error");
       return;
     }
     const token = localStorage.getItem("token");
     const url = editingCar ? `/api/cars/${editingCar.id}` : "/api/cars";
     const method = editingCar ? "PUT" : "POST";
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       method,
       headers: {
         "Content-Type": "application/json",
@@ -125,24 +128,24 @@ export default function AdminCarsPage() {
       body: JSON.stringify(form),
     });
     if (res.ok) {
-      toast(editingCar ? "Car updated" : "Car created", "success");
+      toast(editingCar ? t("carUpdated") : t("carCreated"), "success");
       setModalOpen(false);
       setEditingCar(null);
       loadData();
-    } else toast("Failed to save car", "error");
+    } else toast(t("failedSaveCar"), "error");
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure?")) return;
+    if (!confirm(t("confirmDeleteCar"))) return;
     const token = localStorage.getItem("token");
-    const res = await fetch(`/api/cars/${id}`, {
+    const res = await apiFetch(`/api/cars/${id}`, {
       method: "DELETE",
       headers: { Authorization: `Bearer ${token}` },
     });
     if (res.ok) {
-      toast("Car deleted", "success");
+      toast(t("carDeleted"), "success");
       loadData();
-    } else toast("Failed to delete", "error");
+    } else toast(t("failedDelete"), "error");
   };
 
   const openEdit = (car: any) => {
@@ -184,121 +187,172 @@ export default function AdminCarsPage() {
   if (!user || (user.role !== "ADMIN" && user.role !== "MANAGER")) return null;
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Manage Cars</h1>
-          <p className="text-gray-500 mt-1">{cars.length} vehicles</p>
+    <div className="mx-auto w-full min-w-0 max-w-6xl space-y-6">
+      <Head>
+        <title>{t("manageCars")} — CarMaster Pro</title>
+      </Head>
+
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="page-title">{t("manageCars")}</h1>
+          <p className="page-subtitle">
+            {t("vehiclesCount", { count: formatNumber(cars.length) })}
+          </p>
         </div>
-        <Button onClick={openCreate} leftIcon={<Plus size={18} />}>
-          Add Car
+        <Button
+          onClick={openCreate}
+          leftIcon={<Plus size={18} aria-hidden />}
+          className="w-full shrink-0 sm:w-auto"
+        >
+          {t("addCar")}
         </Button>
       </div>
 
       {loading ? (
-        <div className="space-y-3">
+        <div className="space-y-3" aria-busy="true">
+          <span className="sr-only">{t("loading")}</span>
           {[1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className="h-16 bg-gray-100 rounded-xl animate-pulse"
+              className="h-16 animate-pulse rounded-xl border border-stone-200/80 bg-sand-100"
             />
           ))}
         </div>
+      ) : cars.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 px-6 py-14 text-center">
+            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-sand-100 text-petrol-800">
+              <Car size={26} aria-hidden />
+            </span>
+            <p className="max-w-sm text-sm font-medium text-stone-600">
+              {t("emptyCars")}
+            </p>
+            <Button
+              onClick={openCreate}
+              leftIcon={<Plus size={18} aria-hidden />}
+              className="w-full sm:w-auto"
+            >
+              {t("addCar")}
+            </Button>
+          </CardContent>
+        </Card>
       ) : (
-        <Card className="border-0 shadow-sm">
+        <Card className="overflow-hidden">
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHead>
-                  <TableRow>
-                    <TableHeader>Car</TableHeader>
-                    <TableHeader>Type</TableHeader>
-                    <TableHeader>Status</TableHeader>
-                    <TableHeader>Price</TableHeader>
-                    <TableHeader align="right">Actions</TableHeader>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeader>{t("car")}</TableHeader>
+                  <TableHeader>{t("type")}</TableHeader>
+                  <TableHeader>{t("status")}</TableHeader>
+                  <TableHeader>{t("price")}</TableHeader>
+                  <TableHeader align="right">{t("actions")}</TableHeader>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {cars.map((car: any) => (
+                  <TableRow key={car.id}>
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-9 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-sand-100">
+                          {car.imageUrl ? (
+                            <img
+                              src={car.imageUrl}
+                              alt={`${car.make} ${car.model}`}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <Car
+                              size={16}
+                              aria-hidden
+                              className="text-stone-400"
+                            />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-semibold text-ink">
+                            {car.make} {car.model}
+                          </p>
+                          <p className="text-xs text-stone-500">{car.year}</p>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={
+                          car.listingType === "RENT"
+                            ? "success"
+                            : car.listingType === "SALE"
+                              ? "warning"
+                              : "info"
+                        }
+                        size="sm"
+                      >
+                        {enumLabel(car.listingType)}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={
+                          car.status === "AVAILABLE" ? "success" : "default"
+                        }
+                        size="sm"
+                      >
+                        {enumLabel(car.status)}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      {car.pricePerDay ? (
+                        <p className="text-sm font-bold text-petrol-800">
+                          {formatCurrency(Number(car.pricePerDay))}
+                          <span className="font-medium text-stone-500">
+                            {t("perDay")}
+                          </span>
+                        </p>
+                      ) : null}
+                      {car.salePrice ? (
+                        <p className="text-sm font-bold text-copper-700">
+                          {formatCurrency(Number(car.salePrice))}
+                        </p>
+                      ) : null}
+                      {!car.pricePerDay && !car.salePrice ? (
+                        <p className="text-sm text-stone-400">—</p>
+                      ) : null}
+                    </TableCell>
+                    <TableCell align="right">
+                      <div className="flex items-center justify-end gap-1 sm:gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(car)}
+                          aria-label={t("editCarAria", {
+                            name: `${car.make} ${car.model}`,
+                          })}
+                          title={t("editCarAria", {
+                            name: `${car.make} ${car.model}`,
+                          })}
+                          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-stone-600 transition hover:bg-sand-100 hover:text-petrol-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol-700/30"
+                        >
+                          <Pencil size={16} aria-hidden />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(car.id)}
+                          aria-label={t("deleteCarAria", {
+                            name: `${car.make} ${car.model}`,
+                          })}
+                          title={t("deleteCarAria", {
+                            name: `${car.make} ${car.model}`,
+                          })}
+                          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-red-600 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30"
+                        >
+                          <Trash2 size={16} aria-hidden />
+                        </button>
+                      </div>
+                    </TableCell>
                   </TableRow>
-                </TableHead>
-                <TableBody>
-                  {cars.map((car: any) => (
-                    <TableRow key={car.id}>
-                      <TableCell>
-                        <div className="flex items-center gap-3">
-                          <div className="w-12 h-9 rounded-lg bg-gray-100 overflow-hidden">
-                            {car.imageUrl ? (
-                              <img
-                                src={car.imageUrl}
-                                alt=""
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <Car size={16} className="m-auto text-gray-300" />
-                            )}
-                          </div>
-                          <div>
-                            <p className="font-medium text-gray-900">
-                              {car.make} {car.model}
-                            </p>
-                            <p className="text-xs text-gray-500">{car.year}</p>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            car.listingType === "RENT"
-                              ? "success"
-                              : car.listingType === "SALE"
-                                ? "warning"
-                                : "info"
-                          }
-                          size="sm"
-                        >
-                          {car.listingType}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            car.status === "AVAILABLE" ? "success" : "default"
-                          }
-                          size="sm"
-                        >
-                          {car.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {car.pricePerDay && (
-                          <p className="text-sm">
-                            {formatCurrency(Number(car.pricePerDay))}/day
-                          </p>
-                        )}
-                        {car.salePrice && (
-                          <p className="text-sm text-orange-600">
-                            {formatCurrency(Number(car.salePrice))}
-                          </p>
-                        )}
-                      </TableCell>
-                      <TableCell align="right">
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            onClick={() => openEdit(car)}
-                            className="p-2 rounded-lg hover:bg-gray-100 text-gray-600"
-                          >
-                            <Pencil size={16} />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(car.id)}
-                            className="p-2 rounded-lg hover:bg-red-50 text-red-600"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                ))}
+              </TableBody>
+            </Table>
           </CardContent>
         </Card>
       )}
@@ -306,28 +360,28 @@ export default function AdminCarsPage() {
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editingCar ? "Edit Car" : "Add Car"}
+        title={editingCar ? t("editCar") : t("addCar")}
         size="lg"
       >
         <form
           onSubmit={handleSubmit}
-          className="space-y-4 max-h-[70vh] overflow-y-auto pr-2"
+          className="max-h-[70vh] space-y-4 overflow-y-auto pe-2"
         >
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
-              label="Make"
+              label={t("make")}
               value={form.make}
               onChange={(e) => setForm({ ...form, make: e.target.value })}
               required
             />
             <Input
-              label="Model"
+              label={t("model")}
               value={form.model}
               onChange={(e) => setForm({ ...form, model: e.target.value })}
               required
             />
             <Input
-              label="Year"
+              label={t("year")}
               type="number"
               value={form.year}
               onChange={(e) =>
@@ -336,30 +390,41 @@ export default function AdminCarsPage() {
               required
             />
 
-            <div className="flex flex-col space-y-1">
-              <label className="text-sm font-medium text-gray-700">
-                Vehicle Image File
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <label
+                htmlFor="car-image"
+                className="text-sm font-medium text-stone-700"
+              >
+                {t("vehicleImage")}
               </label>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <input
+                  id="car-image"
                   type="file"
                   accept="image/*"
                   onChange={handleImageUpload}
-                  className="w-full text-sm border rounded-lg px-2 py-1.5 focus:outline-none"
+                  className="min-h-[44px] w-full min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-2 py-2 text-sm text-stone-700 transition file:me-3 file:rounded-md file:border-0 file:bg-sand-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-petrol-800 focus:border-petrol-700 focus:outline-none focus:ring-2 focus:ring-petrol-700/20"
                 />
                 {uploading && (
-                  <Loader2 className="animate-spin text-blue-500" size={20} />
+                  <>
+                    <Loader2
+                      aria-hidden
+                      className="shrink-0 animate-spin text-petrol-700"
+                      size={20}
+                    />
+                    <span className="sr-only">{t("loading")}</span>
+                  </>
                 )}
               </div>
               {form.imageUrl && (
-                <p className="text-xs text-green-600 truncate">
-                  Selected path verified: {form.imageUrl}
+                <p className="break-all text-xs font-medium text-emerald-700">
+                  {t("selectedImage", { path: form.imageUrl })}
                 </p>
               )}
             </div>
 
             <Input
-              label="Rent Price/Day"
+              label={t("rentPriceDay")}
               type="number"
               value={form.pricePerDay}
               onChange={(e) =>
@@ -367,17 +432,17 @@ export default function AdminCarsPage() {
               }
             />
             <Input
-              label="Sale Price"
+              label={t("salePrice")}
               type="number"
               value={form.salePrice}
               onChange={(e) => setForm({ ...form, salePrice: e.target.value })}
             />
             <Select
-              label="Listing Type"
+              label={t("listingType")}
               options={[
-                { value: "RENT", label: "Rent" },
-                { value: "SALE", label: "Sale" },
-                { value: "BOTH", label: "Both" },
+                { value: "RENT", label: enumLabel("RENT") },
+                { value: "SALE", label: enumLabel("SALE") },
+                { value: "BOTH", label: enumLabel("BOTH") },
               ]}
               value={form.listingType}
               onChange={(e) =>
@@ -385,39 +450,39 @@ export default function AdminCarsPage() {
               }
             />
             <Select
-              label="Condition"
+              label={t("condition")}
               options={[
-                { value: "NEW", label: "New" },
-                { value: "USED", label: "Used" },
-                { value: "CERTIFIED", label: "Certified" },
+                { value: "NEW", label: enumLabel("NEW") },
+                { value: "USED", label: enumLabel("USED") },
+                { value: "CERTIFIED", label: enumLabel("CERTIFIED") },
               ]}
               value={form.condition}
               onChange={(e) => setForm({ ...form, condition: e.target.value })}
             />
             <Select
-              label="Status"
+              label={t("status")}
               options={[
-                { value: "AVAILABLE", label: "Available" },
-                { value: "RESERVED", label: "Reserved" },
-                { value: "SOLD", label: "Sold" },
-                { value: "RENTED", label: "Rented" },
-                { value: "MAINTENANCE", label: "Maintenance" },
-                { value: "UNAVAILABLE", label: "Unavailable" },
+                { value: "AVAILABLE", label: enumLabel("AVAILABLE") },
+                { value: "RESERVED", label: enumLabel("RESERVED") },
+                { value: "SOLD", label: enumLabel("SOLD") },
+                { value: "RENTED", label: enumLabel("RENTED") },
+                { value: "MAINTENANCE", label: enumLabel("MAINTENANCE") },
+                { value: "UNAVAILABLE", label: enumLabel("UNAVAILABLE") },
               ]}
               value={form.status}
               onChange={(e) => setForm({ ...form, status: e.target.value })}
             />
             <Select
-              label="Category"
+              label={t("category")}
               options={[
-                { value: "", label: "None" },
+                { value: "", label: t("none") },
                 ...categories.map((c: any) => ({ value: c.id, label: c.name })),
               ]}
               value={form.categoryId}
               onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
             />
             <Input
-              label="Seats"
+              label={t("seats")}
               type="number"
               value={form.seats}
               onChange={(e) =>
@@ -425,59 +490,64 @@ export default function AdminCarsPage() {
               }
             />
             <Input
-              label="Transmission"
+              label={t("transmission")}
               value={form.transmission}
               onChange={(e) =>
                 setForm({ ...form, transmission: e.target.value })
               }
             />
             <Input
-              label="Fuel Type"
+              label={t("fuelType")}
               value={form.fuelType}
               onChange={(e) => setForm({ ...form, fuelType: e.target.value })}
             />
             <Input
-              label="Mileage"
+              label={t("mileage")}
               value={form.mileage}
               onChange={(e) => setForm({ ...form, mileage: e.target.value })}
             />
             <Input
-              label="Engine Size"
+              label={t("engineSize")}
               value={form.engineSize}
               onChange={(e) => setForm({ ...form, engineSize: e.target.value })}
             />
             <Input
-              label="Color"
+              label={t("color")}
               value={form.color}
               onChange={(e) => setForm({ ...form, color: e.target.value })}
             />
             <Input
-              label="Location"
+              label={t("address")}
               value={form.location}
               onChange={(e) => setForm({ ...form, location: e.target.value })}
             />
           </div>
           <Textarea
-            label="Description"
+            label={t("description")}
             value={form.description}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
             required
           />
           <Textarea
-            label="Features (comma separated)"
+            label={t("featuresComma")}
             value={form.features}
             onChange={(e) => setForm({ ...form, features: e.target.value })}
           />
-          <div className="flex gap-3 pt-2">
-            <Button type="submit" className="flex-1" disabled={uploading}>
-              {editingCar ? "Update" : "Create"}
+          <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row">
+            <Button
+              type="submit"
+              className="w-full flex-1 sm:w-auto"
+              disabled={uploading}
+            >
+              {editingCar ? t("update") : t("create")}
             </Button>
             <Button
               type="button"
               variant="secondary"
               onClick={() => setModalOpen(false)}
+              className="w-full sm:w-auto"
             >
-              Cancel
+              {t("cancel")}
             </Button>
           </div>
         </form>

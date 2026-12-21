@@ -13,21 +13,29 @@ interface StatsCardProps {
 
 export function StatsCard({ label, value, icon, color, change, positive }: StatsCardProps) {
   return (
-    <Card className="border-0 shadow-sm hover:shadow-md transition-shadow">
+    <Card className="min-w-0 border-stone-200 shadow-card transition-shadow hover:shadow-lift">
       <CardContent className="p-5">
-        <div className="flex items-start justify-between">
-          <div className={`w-10 h-10 rounded-xl ${color} flex items-center justify-center`}>
+        <div className="flex items-start justify-between gap-3">
+          <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${color}`} aria-hidden>
             {icon}
           </div>
           {change && (
-            <div className={`flex items-center gap-0.5 text-xs font-medium ${positive ? 'text-green-600' : 'text-red-600'}`}>
-              {positive ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
-              {change}
-            </div>
+            <span
+              className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-1 text-xs font-bold ${
+                positive ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'
+              }`}
+            >
+              {positive ? (
+                <ArrowUpRight size={14} aria-hidden className="rtl:-scale-x-100" />
+              ) : (
+                <ArrowDownRight size={14} aria-hidden className="rtl:-scale-x-100" />
+              )}
+              <span dir="ltr">{change}</span>
+            </span>
           )}
         </div>
-        <p className="text-2xl font-bold text-gray-900 mt-3">{value}</p>
-        <p className="text-sm text-gray-500 mt-0.5">{label}</p>
+        <p className="mt-4 text-xl font-extrabold tracking-tight text-ink [overflow-wrap:anywhere] sm:text-2xl">{value}</p>
+        <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-stone-500">{label}</p>
       </CardContent>
     </Card>
   );

@@ -1,76 +1,75 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
+import { Car, LogOut, Menu, User, X } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useTenant } from '@/hooks/useTenant';
-import { Menu, X, Car, Home, Calendar, Settings, LogOut, User, Shield, BarChart3, MessageSquare } from 'lucide-react';
+import { useLanguage } from '@/i18n/LanguageContext';
+import { LanguageSwitcher } from '@/components/language-switcher';
+import { buildNavItems, isNavActive } from './nav-items';
 
 export function MobileNav() {
   const [open, setOpen] = useState(false);
+  const router = useRouter();
   const { user, logout } = useAuth();
   const { tenant } = useTenant();
+  const { t } = useLanguage();
+  const navItems = buildNavItems(user);
 
-  const navItems = [
-    { href: '/', label: 'Home', icon: Home },
-    { href: '/cars', label: 'Browse', icon: Car },
-    ...(user ? [{ href: '/dashboard', label: 'My Activity', icon: Calendar }] : []),
-    ...(user?.role === 'ADMIN' || user?.role === 'MANAGER' ? [
-      { href: '/admin', label: 'Dashboard', icon: BarChart3 },
-      { href: '/admin/cars', label: 'Cars', icon: Car },
-      { href: '/admin/bookings', label: 'Bookings', icon: Calendar },
-      { href: '/admin/inquiries', label: 'Inquiries', icon: MessageSquare },
-      { href: '/admin/users', label: 'Users', icon: User },
-      { href: '/admin/settings', label: 'Settings', icon: Settings },
-    ] : []),
-  ];
+  useEffect(() => { setOpen(false); }, [router.asPath]);
+  useEffect(() => {
+    document.body.style.overflow = open ? 'hidden' : '';
+    return () => { document.body.style.overflow = ''; };
+  }, [open ]);
 
   return (
     <>
-      <div className="lg:hidden fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-md border-b border-gray-100 px-4 h-14 flex items-center justify-between">
-        <Link href="/" className="font-bold text-lg flex items-center gap-2" style={{ color: 'var(--tenant-color)' }}>
-          {tenant?.logoUrl && <img src={tenant.logoUrl} alt="" className="w-7 h-7 rounded-lg object-cover" />}
-          {tenant?.name || 'CarMaster Pro'}
+      <header className="fixed inset-x-0 top-0 z-50 flex h-16 items-center gap-2 border-b border-stone-200 bg-white px-3 sm:px-4 lg:hidden">
+        <Link href="/" className="flex min-w-0 flex-1 items-center gap-2 rounded-lg">
+          {tenant?.logoUrl
+            ? <img src={tenant.logoUrl} alt="" className="h-9 w-9 shrink-0 rounded-lg object-cover" />
+            : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-petrol-800 text-white"><Car size={18} aria-hidden /></span>}
+          <span className="truncate font-extrabold text-petrol-900">{tenant?.name || 'CarMaster Pro'}</span>
         </Link>
-        <button onClick={() => setOpen(!open)} className="p-2 -mr-2 rounded-lg hover:bg-gray-100 transition-colors">
-          {open ? <X size={22} /> : <Menu size={22} />}
+        <LanguageSwitcher className="[&>select]:max-w-[8.5rem]" />
+        <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? t('closeMenu') : t('openMenu')}
+          className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-stone-800 transition hover:bg-sand-100">
+          {open ? <X size={22} aria-hidden /> : <Menu size={22} aria-hidden />}
         </button>
-      </div>
-
+      </header>
       {open && (
-        <div className="lg:hidden fixed inset-0 z-40 bg-white pt-14">
-          <div className="p-4 space-y-0.5">
-            {navItems.map((item) => (
-              <Link key={item.href} href={item.href} onClick={() => setOpen(false)}
-                className="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-700 hover:bg-gray-50 transition-colors">
-                <item.icon size={20} />
-                <span className="font-medium">{item.label}</span>
-              </Link>
-            ))}
-            <div className="border-t border-gray-100 my-2" />
-            {user ? (
-              <>
-                <div className="flex items-center gap-3 px-4 py-3">
-                  <div className="w-8 h-8 rounded-full bg-[var(--tenant-color)]/10 flex items-center justify-center text-xs font-bold" style={{ color: 'var(--tenant-color)' }}>
-                    {user.name?.charAt(0).toUpperCase()}
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-sand-50 pt-16 lg:hidden">
+          <nav aria-label={t('mainNav')} className="space-y-1 p-4">
+            {navItems.map((item) => {
+              const active = isNavActive(router.pathname, item.href);
+              return (
+                <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined}
+                  className={`flex min-h-[48px] items-center gap-3 rounded-lg px-4 py-3 font-semibold transition ${active ? 'bg-petrol-800 text-white' : 'bg-white text-stone-800 shadow-card hover:bg-sand-100'}`}>
+                  <item.icon size={20} aria-hidden className="shrink-0 rtl:-scale-x-100" />{t(item.labelKey)}
+                </Link>
+              );
+            })}
+            <div className="pt-3">
+              {user ? (
+                <>
+                  <div className="flex items-center gap-3 px-4 py-3">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-copper-500 text-sm font-bold text-white">{user.name?.charAt(0).toUpperCase()}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold text-ink">{user.name}</span>
+                      <span className="block truncate text-xs text-stone-500" dir="ltr">{user.email}</span>
+                    </span>
                   </div>
-                  <div>
-                    <p className="text-sm font-medium text-gray-900">{user.name}</p>
-                    <p className="text-xs text-gray-500">{user.email}</p>
-                  </div>
-                </div>
-                <button onClick={() => { logout(); setOpen(false); }}
-                  className="flex w-full items-center gap-3 px-4 py-3 rounded-xl text-red-600 hover:bg-red-50 transition-colors">
-                  <LogOut size={20} />
-                  <span className="font-medium">Logout</span>
-                </button>
-              </>
-            ) : (
-              <Link href="/login" onClick={() => setOpen(false)}
-                className="flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-white"
-                style={{ backgroundColor: 'var(--tenant-color)' }}>
-                <User size={20} /> Sign In
-              </Link>
-            )}
-          </div>
+                  <button onClick={logout} className="flex min-h-[48px] w-full items-center gap-3 rounded-lg bg-white px-4 py-3 font-semibold text-red-700 shadow-card">
+                    <LogOut size={20} aria-hidden className="rtl:-scale-x-100" />{t('logout')}
+                  </button>
+                </>
+              ) : (
+                <Link href="/login" className="flex min-h-[48px] items-center gap-3 rounded-lg bg-copper-500 px-4 py-3 font-bold text-white">
+                  <User size={20} aria-hidden />{t('signIn')}
+                </Link>
+              )}
+            </div>
+          </nav>
         </div>
       )}
     </>

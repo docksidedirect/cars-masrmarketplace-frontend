@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { useLanguage } from '@/i18n/LanguageContext';
 import { Search, SlidersHorizontal } from 'lucide-react';
 
 interface SearchBarProps {
@@ -8,10 +9,19 @@ interface SearchBarProps {
   onToggleFilters?: () => void;
   placeholder?: string;
   showFilters?: boolean;
+  filtersExpanded?: boolean;
 }
 
-export function SearchBar({ onSearch, onToggleFilters, placeholder = 'Search cars...', showFilters = true }: SearchBarProps) {
+export function SearchBar({
+  onSearch,
+  onToggleFilters,
+  placeholder,
+  showFilters = true,
+  filtersExpanded,
+}: SearchBarProps) {
+  const { t } = useLanguage();
   const [query, setQuery] = useState('');
+  const effectivePlaceholder = placeholder ?? t('searchDefaultPlaceholder');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -19,24 +29,40 @@ export function SearchBar({ onSearch, onToggleFilters, placeholder = 'Search car
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex gap-2 w-full">
-      <div className="relative flex-1">
-        <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+    <form onSubmit={handleSubmit} role="search" className="flex w-full flex-wrap gap-2 sm:flex-nowrap">
+      <div className="relative min-w-0 flex-1 basis-full sm:basis-auto">
+        <Search
+          size={18}
+          aria-hidden
+          className="pointer-events-none absolute start-4 top-1/2 z-10 -translate-y-1/2 text-stone-400"
+        />
         <Input
           type="text"
-          placeholder={placeholder}
+          aria-label={t('search')}
+          placeholder={effectivePlaceholder}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="pl-11 py-3 h-12 rounded-xl border-gray-200 focus:border-[var(--tenant-color)] focus:ring-[var(--tenant-color)]/20"
+          className="h-12 rounded-xl border-stone-200 bg-white ps-11 shadow-card focus:border-petrol-700 focus:ring-petrol-700/20"
         />
       </div>
       {showFilters && onToggleFilters && (
-        <Button type="button" variant="secondary" className="h-12 px-4" onClick={onToggleFilters}>
-          <SlidersHorizontal size={18} />
+        <Button
+          type="button"
+          variant="secondary"
+          aria-label={t('toggleFilters')}
+          aria-expanded={filtersExpanded}
+          className="h-12 min-h-[44px] min-w-[44px] shrink-0 px-4"
+          onClick={onToggleFilters}
+        >
+          <SlidersHorizontal size={18} aria-hidden />
+          <span className="sm:hidden">{t('filters')}</span>
         </Button>
       )}
-      <Button type="submit" className="h-12 px-6 rounded-xl" style={{ backgroundColor: 'var(--tenant-color)' }}>
-        Search
+      <Button
+        type="submit"
+        className="h-12 min-h-[44px] flex-1 rounded-xl bg-copper-600 px-6 hover:bg-copper-700 sm:flex-none"
+      >
+        {t('search')}
       </Button>
     </form>
   );

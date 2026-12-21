@@ -1,3 +1,4 @@
+import { apiFetch } from '@/lib/api';
 import { useEffect, useState } from 'react';
 
 interface Tenant {
@@ -23,7 +24,7 @@ export function useTenant() {
         ? 'demo'
         : hostname.split('.')[0];
 
-    fetch(`/api/tenants/${tenantSlug}`)
+    apiFetch(`/api/tenants/${tenantSlug}`)
       .then((r) => {
         if (!r.ok) throw new Error(`Tenant fetch failed: ${r.status}`);
         return r.json();
